@@ -1,19 +1,34 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pico Thermostats</title>
+<title>ComfyHVAC</title>
 <style>
 body{font:16px system-ui;background:#101b29;color:#e8f1fc;margin:0}main{max-width:850px;margin:auto;padding:20px}
 section,article{background:#1c2c40;border:1px solid #344961;border-radius:12px;padding:16px;margin:12px 0}
 h1,h2{margin:6px 0 14px}button,input,select{font:inherit;border-radius:7px;padding:8px;border:1px solid #59718c;margin:3px;background:#142338;color:inherit}
 button{background:#2865a7;cursor:pointer}button:disabled{opacity:.5}label{display:inline-block;margin:4px}small{color:#afc5df}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
 .big{font-size:2rem;font-weight:700}.row{display:flex;flex-wrap:wrap;align-items:center}.row input[type=number]{width:65px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid #344961;margin:14px 0;flex-wrap:wrap}
+.tabs button{background:transparent;border:1px solid transparent;border-radius:8px 8px 0 0;padding:10px 14px;color:#afc5df;margin:0}
+.tabs button[aria-selected=true]{background:#2865a7;color:white;border-color:#5597d9}
+.tabs button:focus-visible{outline:2px solid #92d8bd;outline-offset:2px}
+.settings-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.settings-grid label{display:flex;flex-direction:column}
+.warning{color:#ffd58c}.events{max-height:220px;overflow:auto}
 #msg{color:#ffd58c;white-space:pre-wrap} [hidden]{display:none!important}
 </style>
-<main><h1>Pico Thermostats</h1><p id="msg" role="status"></p>
+<main><h1>ComfyHVAC</h1><p id="msg" role="status"></p>
 <section id="login"><h2>Unlock dashboard</h2><form id="loginForm"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="8" required placeholder="PIN"><button>Unlock</button></form></section>
 <div id="app" hidden>
 <div class="row"><button id="refresh">Refresh</button><button id="logout">Lock</button></div>
-<section><h2>Devices</h2><div id="cards" class="grid"></div></section>
+<nav class="tabs" role="tablist" aria-label="Thermostat dashboard">
+<button id="tab-status" role="tab" aria-controls="panel-status" aria-selected="true" tabindex="0">Thermostat Status</button>
+<button id="tab-schedules" role="tab" aria-controls="panel-schedules" aria-selected="false" tabindex="-1">Schedules</button>
+<button id="tab-devices" role="tab" aria-controls="panel-devices" aria-selected="false" tabindex="-1">Devices &amp; Settings</button>
+</nav>
+<div id="panel-status" role="tabpanel" aria-labelledby="tab-status">
+<section><h2>Thermostat status</h2><p><small>Current temperatures, operating state and active windows.</small></p><div id="cards" class="grid"></div></section>
+</div>
+<div id="panel-schedules" role="tabpanel" aria-labelledby="tab-schedules" hidden>
 <section><h2>Temperature schedules</h2>
 <p>Each period sets a lower and upper limit. Days start at midnight.</p>
 <label>Edit <select id="target"></select></label>
@@ -22,6 +37,8 @@ button{background:#2865a7;cursor:pointer}button:disabled{opacity:.5}label{displa
 <hr><label>Apply schedule mode to <select id="scope"></select></label>
 <button id="shared">Use shared schedule</button><button id="individual">Use individual schedule</button>
 </section>
+</div>
+<div id="panel-devices" role="tabpanel" aria-labelledby="tab-devices" hidden>
 <section><h2>Link devices</h2>
 <div id="discovered"></div>
 <p>Generate a code here, then enter this device's IP and code on the standalone thermostat you want to join.</p>
@@ -32,10 +49,40 @@ button{background:#2865a7;cursor:pointer}button:disabled{opacity:.5}label{displa
 <section><h2>Device settings</h2><button id="clock">Set this device's clock from browser</button>
 <form id="pinForm"><label>New PIN <input id="newPin" type="password" inputmode="numeric" minlength="8" maxlength="32" required></label><button>Change this device's PIN</button></form>
 <p><small>Equipment configuration and physical output enablement require local commissioning.</small></p></section>
+<section id="installer" hidden><h2>Installer protection settings</h2>
+<p id="interlock" class="warning"></p>
+<p><small>These settings apply only to this thermostat. Nonzero minimum run times may continue a call inside the temperature window. Faults and opposing demand override the minimum.</small></p>
+<form id="policyForm"><div id="policyFields" class="settings-grid"></div>
+<button id="savePolicy">Save local protection settings</button></form></section>
+<section id="diagnostics" hidden><h2>Diagnostics</h2><p id="diagnosticStatus"></p>
+<h3>Recent events</h3><ul id="events" class="events"></ul></section>
+</div>
 </div></main>
 <script>
 const $=id=>document.getElementById(id), days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 let csrf='', state=null, draft=null, target='shared', day=0;
+const tabNames=['status','schedules','devices'];
+function selectTab(name,focus=false){
+ if(!tabNames.includes(name))name='status';
+ for(const n of tabNames){
+  const active=n===name, button=$('tab-'+n);
+  button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
+  $('panel-'+n).hidden=!active;
+ }
+ if(focus)$('tab-'+name).focus();
+}
+for(const name of tabNames){
+ $('tab-'+name).onclick=()=>selectTab(name);
+ $('tab-'+name).onkeydown=e=>{
+  const i=tabNames.indexOf(name);let next;
+  if(e.key==='ArrowRight')next=(i+1)%tabNames.length;
+  else if(e.key==='ArrowLeft')next=(i+tabNames.length-1)%tabNames.length;
+  else if(e.key==='Home')next=0;
+  else if(e.key==='End')next=tabNames.length-1;
+  else return;
+  e.preventDefault();selectTab(tabNames[next],true);
+ };
+}
 function msg(s){$('msg').textContent=s}
 async function api(path,data){
  const opt={credentials:'same-origin',headers:{}};
@@ -53,8 +100,11 @@ function renderCards(){
   const s=id===state.id?state.status:state.peers[id];
   const a=el('article');a.append(el('strong',d.name+(id===state.id?' (this device)':'')));
   a.append(el('div',s&&!s.offline&&s.temperature!=null?s.temperature+' °F':'—','big'));
-  a.append(el('div',!s||s.offline?'Offline / awaiting sync':s.reason));
+  a.append(el('div',!s||s.offline?'Offline / awaiting sync':s.stale?'Stale status':s.reason));
   if(s&&s.window)a.append(el('small',s.window.join('–')+' °F'));
+  if(s&&s.freeze)a.append(el('div','Freeze protection','warning'));
+  if(s&&s.clock_valid===false)a.append(el('div','Clock invalid · fallback window','warning'));
+  if(s&&s.enabled===false)a.append(el('div','Outputs inhibited','warning'));
   if(s&&s.armed===false)a.append(el('div','Simulation only'));
   a.append(el('div',d.mode+' schedule'));cards.append(a);
  }
@@ -88,6 +138,7 @@ function renderPeriods(){
 async function refresh(init=false){
  state=await api('/api/state');renderCards();
  if(init){selectors();loadDraft()}
+ renderInstaller(init);
 }
 $('loginForm').onsubmit=run(async()=>{const r=await api('/api/login',{pin:$('pin').value});csrf=r.csrf;$('pin').value='';$('login').hidden=true;$('app').hidden=false;await refresh(true);msg('')});
 $('logout').onclick=run(async()=>{await api('/api/logout',{});lock();msg('Locked')});
@@ -101,7 +152,51 @@ async function mode(value){const scope=$('scope').value;await api('/api/mode',{t
 $('shared').onclick=run(()=>mode('shared'));$('individual').onclick=run(()=>mode('individual'));
 $('invite').onclick=run(async()=>{const r=await api('/api/invite',{});$('code').textContent='Code: '+r.code+' (expires in 5 minutes)'});
 $('linkForm').onsubmit=run(async()=>{await api('/api/link',{ip:$('peerIp').value.trim(),code:$('peerCode').value.trim()});$('peerCode').value='';await refresh(true);msg('Linked')});
-$('clock').onclick=run(async()=>{const d=new Date();await api('/api/clock',{fields:[d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds()]});msg('Clock set')});
+$('clock').onclick=run(async()=>{const d=new Date();await api('/api/clock',{fields:[d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()]});msg('UTC clock set')});
 $('pinForm').onsubmit=run(async()=>{await api('/api/pin',{pin:$('newPin').value});$('newPin').value='';lock();msg('PIN changed. Unlock again.')});
 setInterval(()=>{if(csrf)refresh(false).catch(()=>{})},20000);
+const policyFields=[
+ ['heat_min_run','Heating minimum run (s)',0,600,1],
+ ['compressor_min_run','Compressor minimum run (s)',0,600,1],
+ ['compressor_off','Compressor restart delay (s)',300,1800,1],
+ ['changeover','Changeover delay (s)',300,1800,1],
+ ['valve_settle','O/B settling time (s)',5,60,1],
+ ['stage_delay','Second-stage delay (s)',300,3600,1],
+ ['aux_delay','Electric AUX delay (s)',300,3600,1],
+ ['aux_delta','AUX temperature deficit (°F)',2,15,0.5],
+ ['offset','Sensor calibration offset (°F)',-5,5,0.1],
+ ['filter_seconds','Filter strength (s)',0,60,1],
+ ['freeze_temp','Freeze threshold (°F)',38,55,0.5]
+];
+const zones=['UTC','US/Eastern','US/Central','US/Mountain','US/Arizona','US/Pacific'];
+function renderInstaller(init){
+ const info=state.installer;
+ $('installer').hidden=!info;$('diagnostics').hidden=!info;
+ if(!info)return;
+ $('interlock').textContent=info.switch_off?'Physical enable switch OFF · settings can be saved':'Turn the physical enable switch OFF to change settings.';
+ $('savePolicy').disabled=!info.switch_off;
+ if(init){
+  const box=$('policyFields');box.replaceChildren();
+  for(const [key,label,min,max,step] of policyFields){
+   const l=el('label',label), input=el('input');input.id='policy-'+key;input.type='number';
+   input.min=min;input.max=max;input.step=step;input.required=true;input.value=info.policy[key];l.append(input);box.append(l);
+  }
+  const l=el('label','Schedule time zone'), sel=el('select');sel.id='policy-timezone';
+  for(const z of zones)option(sel,z,z);sel.value=info.policy.timezone;l.append(sel);box.append(l);
+  const f=el('label','Freeze protection'), check=el('input');check.type='checkbox';check.id='policy-freeze_enabled';check.checked=info.policy.freeze_enabled;f.append(check);box.append(f);
+ }
+ const s=state.status;
+ $('diagnosticStatus').textContent='Equipment: '+info.equipment+' · '+(info.valve_on_heat?'B':'O')+' valve · '+
+  'Master armed: '+(info.armed?'yes':'no')+' · Raw: '+(s.raw_temperature??'—')+' °F · Clock: '+(s.clock_valid?'valid':'invalid');
+ const list=$('events');list.replaceChildren();
+ for(const e of [...info.events].reverse()){
+  const when=e.utc?new Date(e.utc*1000).toLocaleString():'Uptime '+e.uptime_s+'s';
+  list.append(el('li',when+' · '+e.event));
+ }
+}
+$('policyForm').onsubmit=run(async()=>{
+ const p={};for(const [key] of policyFields)p[key]=Number($('policy-'+key).value);
+ p.timezone=$('policy-timezone').value;p.freeze_enabled=$('policy-freeze_enabled').checked;
+ await api('/api/policy',{policy:p});await refresh(true);msg('Local protection settings saved');
+});
 </script></html>
