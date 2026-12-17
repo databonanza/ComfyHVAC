@@ -1,0 +1,12 @@
+private/
+__pycache__/
+*.pyc
+*.key
+*.crt
+*.csr
+config.json
+auth.json
+group.json
+*.tmp
+.env
+
