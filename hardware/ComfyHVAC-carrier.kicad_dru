@@ -1,0 +1,7 @@
+(version 1)
+(rule "HVAC copper clearance"
+  (condition "A.NetName == 'HVAC_R_IN' || A.NetName == 'HVAC_R_SW' || A.NetName == 'HVAC_W1' || A.NetName == 'HVAC_W2' || A.NetName == 'HVAC_Y1' || A.NetName == 'HVAC_Y2' || A.NetName == 'HVAC_G' || A.NetName == 'HVAC_OB' || A.NetName == 'HVAC_AUX' || B.NetName == 'HVAC_R_IN' || B.NetName == 'HVAC_R_SW' || B.NetName == 'HVAC_W1' || B.NetName == 'HVAC_W2' || B.NetName == 'HVAC_Y1' || B.NetName == 'HVAC_Y2' || B.NetName == 'HVAC_G' || B.NetName == 'HVAC_OB' || B.NetName == 'HVAC_AUX'")
+  (constraint clearance (min 2mm)))
+(rule "HVAC track width"
+  (condition "A.NetName == 'HVAC_R_IN' || A.NetName == 'HVAC_R_SW' || A.NetName == 'HVAC_W1' || A.NetName == 'HVAC_W2' || A.NetName == 'HVAC_Y1' || A.NetName == 'HVAC_Y2' || A.NetName == 'HVAC_G' || A.NetName == 'HVAC_OB' || A.NetName == 'HVAC_AUX'")
+  (constraint track_width (min 0.8mm)))

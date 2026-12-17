@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "ComfyHVAC")(type "KiCad")(uri "${KIPRJMOD}/ComfyHVAC.kicad_sym")(options "")(descr "Carrier symbols"))
+)

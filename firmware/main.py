@@ -13,7 +13,7 @@ from runtime import Runtime
 from web import Web
 from discovery import Discovery
 
-# Waveshare Pico-Relay-B, CH1..CH7. Verify polarity on the actual board.
+# Dedicated ComfyHVAC carrier K1..K7. Verify polarity on the actual board.
 PINS = {"W1": 21, "W2": 20, "Y1": 19, "Y2": 18,
         "G": 17, "OB": 16, "AUX": 15}
 pins = {k: machine.Pin(v, machine.Pin.OUT, value=0) for k, v in PINS.items()}

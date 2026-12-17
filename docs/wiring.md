@@ -1,51 +1,32 @@
-# Reference wiring
+# Carrier wiring
 
-**Disconnect HVAC power before work.** This is a conceptual single-transformer, 24 VAC interface. Verify manuals and terminal labels. Never connect 24 VAC to Pico GPIO or 3V3. Never switch mains with this design.
+Disconnect HVAC power before work. This interface supports a single 24 VAC control transformer. Check equipment manuals and terminal functions. Never connect mains or 24 VAC to logic terminals. The external isolated 5 V supply powers the carrier.
 
-![Reference wiring](wiring.svg)
+![Carrier wiring](wiring.svg)
 
-## Sensor and clock
+## Connectors
 
-| Pico signal | Physical pin | SHT31 | DS3231 |
+| Connector | Position | Connection |
+|---|---|---|
+| J1 | 1–8 | R IN, W1, W2, Y1, Y2, G, O/B, AUX respectively |
+| J2 | 1–2 | R IN and switched R, through one pole of the external enable switch |
+| J3 | 1–2 | 3V3 and ENABLE, through the isolated second pole of the same switch |
+| J4 | 1–2 | Regulated isolated +5 V and GND respectively |
+
+Use the PCB markings and schematic to identify position 1. Verify with a meter before connecting. The switch must be mechanically linked, electrically isolated between poles, rated for the 24 VAC inductive control load and suitable for low-level 3.3 V logic switching. OFF must open both poles. Never bridge J2 and J3. R from the equipment goes to J1 pin 1. The relay common bus receives switched R through J2. Equipment C stays at the equipment and never connects to logic GND.
+
+## Equipment outputs
+
+| Relay | J1 | Conventional | Heat pump |
 |---|---:|---|---|
-| 3V3 OUT | 36 | VIN | VIN |
-| GND | 38 | GND | GND |
-| GP0 | 1 | SDA | SDA |
-| GP1 | 2 | SCL | SCL |
+| K1 | 2 | W/W1 | Leave open |
+| K2 | 3 | W2 if supported | Leave open |
+| K3 | 4 | Y/Y1 | Y/Y1 |
+| K4 | 5 | Y2 if supported | Leave open |
+| K5 | 6 | G | G |
+| K6 | 7 | Leave open | O/B |
+| K7 | 8 | Leave open | Electric AUX if supported |
 
-Use short I²C leads. SHT31 address is 0x44 and DS3231 is 0x68. Check pull-ups are to 3.3 V. Keep the sensor away from board heat.
+The relays switch normally open contacts. Their NC contacts are unused. Confirm O/B polarity and all equipment-specific requirements. Separate HVAC and logic wiring in the enclosure. Dual-fuel systems, communicating equipment and separate R/Rc transformers require a different interface. The enable switch is a commissioning disconnect and does not replace independent safety controls.
 
-## Physical enable interlock
-
-Use an installer-selected, appropriately rated, mechanically linked, electrically isolated two-pole switch. One pole interrupts the 24 VAC R feed to all used relay COM terminals. The isolated second pole connects 3V3 to GP2 (physical pin 4) in the ON position. Add a 10 kΩ pull-down from GP2 to GND (pin 38). Never bridge the two circuits.
-
-~~~text
-HVAC R ---- [24 VAC rated pole] ---- relay COM terminals
-                mechanically linked
-Pico 3V3 -- [isolated logic pole] -- GP2
-                                      |
-                                    10 kΩ
-                                      |
-                                   Pico GND
-~~~
-
-Verify isolation, ratings, enclosure and switch operation. OFF must remove R regardless of GPIO state. This switch is a commissioning disconnect; it does not replace equipment safety controls.
-
-## Relay contacts
-
-The Pico plugs into the Pico-Relay-B socket. Firmware assumes active-high channels. Confirm polarity and numbering on your board revision with a meter.
-
-| Channel | GPIO | Output | Conventional | Heat pump |
-|---|---|---|---|---|
-| CH1 | GP21 | W1 | W / W1 | Unused |
-| CH2 | GP20 | W2 | W2 if supported | Unused |
-| CH3 | GP19 | Y1 | Y / Y1 | Y / Y1 |
-| CH4 | GP18 | Y2 | Y2 if supported | Unused |
-| CH5 | GP17 | G | G | G |
-| CH6 | GP16 | OB | Unused | O/B |
-| CH7 | GP15 | AUX | Unused | Electric AUX if supported |
-| CH8 | GP14 | Unused | Leave open | Leave open |
-
-Connect switched R to COM on each used relay. Connect each relay NO to its corresponding equipment terminal. Leave NC unused. C remains the equipment common and never connects to Pico GND. Do not join transformers.
-
-Power the board with its specified 5 V input and approved USB supply. Follow manufacturer instructions before connecting USB and external power simultaneously. Separate HVAC conductors from logic wiring. O/B polarity is provisioned locally. Dual-fuel systems need a different interlock.
+See [PCB population and acceptance](../hardware/POPULATION.md).

@@ -2,7 +2,7 @@
 
 Experimental, LAN-controlled Pico W thermostat firmware. Each node hosts an HTTPS dashboard, controls one compatible HVAC system and can share schedules with up to seven other nodes.
 
-**Prototype only.** This is not a listed thermostat or safety controller. Have a qualified technician review isolation, fail-safe hardware, equipment compatibility and local requirements. Physical hardware, Pico TLS and live HVAC operation remain unvalidated.
+**Prototype only.** This is not a listed thermostat or safety controller. Have a qualified technician review isolation, fail-safe hardware, equipment compatibility and local requirements. The dedicated through-hole carrier is an engineering revision. Physical hardware, Pico TLS and live HVAC operation remain unvalidated.
 
 ![Reference wiring](docs/wiring.svg)
 
@@ -19,6 +19,10 @@ Minimum run times default to zero to preserve the temperature window. If configu
 
 ## Documentation
 
+- [PCB population and acceptance](hardware/POPULATION.md)
+- [Assembly drawing](hardware/assembly-top.svg)
+- [Engineering Gerbers and drills](hardware/ComfyHVAC-RevA-engineering-gerbers.zip)
+- [KiCad carrier](hardware/ComfyHVAC-carrier.kicad_pcb) and [schematic](hardware/ComfyHVAC-schematic.pdf)
 - [Purchasing list](docs/bom.md)
 - [Wiring](docs/wiring.md)
 - [Commissioning](docs/commissioning.md)

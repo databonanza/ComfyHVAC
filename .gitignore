@@ -10,3 +10,4 @@ group.json
 *.tmp
 .env
 
+*.kicad_prl

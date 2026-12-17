@@ -3,7 +3,7 @@
 ## Prepare
 
 1. Verify the equipment manuals, single 24 VAC transformer, terminal functions, relay suitability, enclosure and applicable requirements. Keep a working conventional thermostat for rollback.
-2. Assemble the Pico W, relay board, sensor, RTC and independent physical enable interlock described in [wiring](wiring.md). Keep HVAC conductors disconnected during bench testing.
+2. Populate and bench-test the dedicated carrier using the [PCB population guide](../hardware/POPULATION.md) and [wiring](wiring.md). Keep HVAC conductors disconnected during bench testing.
 3. Install current Pico W MicroPython from [Raspberry Pi](https://www.raspberrypi.com/documentation/microcontrollers/micropython.html). Install Python 3 and OpenSSL on the setup computer.
 4. Reserve a private IPv4 address per node. Create one CA and provision each node using that CA.
 
