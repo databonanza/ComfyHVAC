@@ -7,10 +7,13 @@ import json
 import secrets
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / "private"
+sys.path.insert(0, str(ROOT / "firmware"))
+from policy import DEFAULTS, ZONES
 
 
 def openssl(*args):
@@ -38,13 +41,14 @@ def main():
     node.add_argument("--electric-aux", action="store_true")
     node.add_argument("--second-stage", action="store_true")
     node.add_argument("--fan-on-heat", action="store_true")
+    node.add_argument("--timezone", choices=ZONES, default="UTC")
     args = parser.parse_args()
     PRIVATE.mkdir(exist_ok=True)
     ca = PRIVATE / "ca"
     if args.command == "ca":
         ca.mkdir(exist_ok=False)
         openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-sha256", "-days", "3650",
-                "-keyout", ca / "ca.key", "-out", ca / "ca.crt", "-subj", "/CN=Pico Thermostat Local CA",
+                "-keyout", ca / "ca.key", "-out", ca / "ca.crt", "-subj", "/CN=ComfyHVAC Local CA",
                 "-addext", "basicConstraints=critical,CA:TRUE",
                 "-addext", "keyUsage=critical,keyCertSign,cRLSign")
         print("CA created in private/ca. Protect ca.key offline.")
@@ -74,12 +78,15 @@ def main():
     password = getpass.getpass("Wi-Fi password: ")
     dest = PRIVATE / "nodes" / ip
     dest.parent.mkdir(exist_ok=True)
-    shutil.copytree(ROOT / "firmware", dest)
+    shutil.copytree(ROOT / "firmware", dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     cfg = {"name": args.name, "ssid": args.ssid, "wifi_password": password,
            "lan_cidrs": args.cidr, "equipment": args.equipment, "armed": False,
            "valve_on_heat": args.valve_on_heat, "electric_aux": args.electric_aux,
            "second_stage": args.second_stage, "fan_on_heat": args.fan_on_heat}
     (dest / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
+    policy = dict(DEFAULTS)
+    policy["timezone"] = args.timezone
+    (dest / "policy.json").write_text(json.dumps(policy), encoding="utf-8")
     salt = secrets.token_bytes(16)
     rounds = 20000
     digest = hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, rounds)
@@ -103,4 +110,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

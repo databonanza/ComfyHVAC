@@ -7,12 +7,14 @@ from transport import request, respond, post
 
 
 class Web:
-    def __init__(self, group, cfg, tls_client, clock, status):
+    def __init__(self, group, cfg, tls_client, clock, status, runtime=None, clock_changed=None):
         self.group = group
         self.cfg = cfg
         self.tls = tls_client
         self.clock = clock
         self.status = status
+        self.runtime = runtime
+        self.clock_changed = clock_changed
         self.auth = load("auth.json")
         self.sessions = {}
         self.failures = 0
@@ -20,6 +22,7 @@ class Web:
         self.busy_login = False
         self.invite = None
         self.peers = {}
+        self.peer_seen = {}
         self.active = 0
         self.syncing = False
         self.discovery = None
@@ -63,8 +66,17 @@ class Web:
 
     def snapshot(self):
         g = self.group.g
+        now = time.ticks_ms()
+        peers = {}
+        for ident, status in self.peers.items():
+            age = time.ticks_diff(now, self.peer_seen.get(ident, now)) // 1000
+            peers[ident] = dict(status)
+            if age > 75:
+                peers[ident]["stale"] = True
+            peers[ident]["age_seconds"] = max(0, age)
         return {"id": self.group.id, "rev": g["rev"], "shared": g["shared"],
-                "devices": g["devices"], "status": self.status(), "peers": self.peers,
+                "devices": g["devices"], "status": self.status(), "peers": peers,
+                "installer": self.runtime.details() if self.runtime else None,
                 "discovered": self.discovery.entries() if self.discovery else []}
 
     def peer_data(self):
@@ -82,6 +94,7 @@ class Web:
             raise ValueError("peer address mismatch")
         self.group.merge(obj["group"])
         self.peers[sender] = obj["status"]
+        self.peer_seen[sender] = time.ticks_ms()
         return self.peer_data()
 
     async def sync(self):
@@ -100,6 +113,7 @@ class Web:
                             self.accept_peer(data, sig, d["host"])
                         except Exception:
                             self.peers[ident] = {"offline": True}
+                            self.peer_seen[ident] = time.ticks_ms()
                 finally:
                     self.syncing = False
             await asyncio.sleep(20)
@@ -163,7 +177,11 @@ class Web:
                                                 self.cfg["lan_cidrs"]), 15)
             self.group.joined(json.loads(raw))
         elif path == "/api/clock":
-            self.clock.set(obj["fields"], time.ticks_ms())
+            self.clock.set_utc(obj["fields"], time.ticks_ms())
+            if self.clock_changed:
+                self.clock_changed()
+        elif path == "/api/policy" and self.runtime:
+            self.runtime.policy_update(obj["policy"])
         elif path == "/api/pin":
             if not valid_pin(obj.get("pin")):
                 raise ValueError("PIN must have 8–32 digits")
@@ -201,4 +219,3 @@ class Web:
                 await writer.wait_closed()
             except Exception:
                 pass
-
