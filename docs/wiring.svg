@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="590" viewBox="0 0 900 590">
+<rect width="900" height="590" fill="#101b29" rx="14"/>
+<g font-family="Arial,sans-serif" fill="#eaf2ff">
+<text x="28" y="38" font-size="24" font-weight="bold">Pico LAN thermostat — reference wiring</text>
+<text x="28" y="64" font-size="14" fill="#b5c9df">24 VAC single-transformer control circuits only</text>
+<rect x="28" y="88" width="300" height="180" rx="10" fill="#1d3047" stroke="#53718d"/>
+<text x="44" y="114" font-size="18" font-weight="bold">Pico W + relay board</text>
+<text x="44" y="143" font-size="15">3V3 pin 36 → VIN on both</text>
+<text x="44" y="166" font-size="15">GND pin 38 → GND on both</text>
+<text x="44" y="189" font-size="15">GP0 pin 1 → SDA on both</text>
+<text x="44" y="212" font-size="15">GP1 pin 2 → SCL on both</text>
+<text x="44" y="244" font-size="13" fill="#92d8bd">5 V USB supply → board</text>
+<rect x="354" y="88" width="252" height="180" rx="10" fill="#1d3047" stroke="#53718d"/>
+<text x="370" y="120" font-size="18">SHT31-D sensor</text>
+<text x="370" y="147" font-size="14" fill="#b5c9df">I²C 0x44</text>
+<text x="370" y="190" font-size="18">DS3231 clock</text>
+<text x="370" y="217" font-size="14" fill="#b5c9df">I²C 0x68</text>
+<path d="M328 177 H354" stroke="#55b9e8" stroke-width="3"/>
+<rect x="28" y="294" width="844" height="268" rx="10" fill="#1d3047" stroke="#53718d"/>
+<text x="44" y="320" font-size="17" font-weight="bold">Relay dry contacts — repeat for each used channel</text>
+<text x="48" y="350" font-size="14" fill="#ffd28a">HVAC R</text>
+<path d="M113 344 H150 V535" stroke="#ffc36a" stroke-width="3" fill="none"/>
+<text x="207" y="350" font-size="13">COM</text><text x="374" y="350" font-size="13">NO</text>
+<text x="555" y="350" font-size="13">HVAC terminal</text>
+<path d="M150 369 H223 M271 362 L240 369 M284 369 H370" stroke="#ffc36a" stroke-width="2" fill="none"/><circle cx="237" cy="369" r="3" fill="#ffc36a"/><circle cx="284" cy="369" r="3" fill="#ffc36a"/><text x="385" y="374" font-size="13">CH1</text><text x="555" y="374" font-size="14">W1 / W</text><path d="M150 395 H223 M271 388 L240 395 M284 395 H370" stroke="#ffc36a" stroke-width="2" fill="none"/><circle cx="237" cy="395" r="3" fill="#ffc36a"/><circle cx="284" cy="395" r="3" fill="#ffc36a"/><text x="385" y="400" font-size="13">CH2</text><text x="555" y="400" font-size="14">W2</text><path d="M150 421 H223 M271 414 L240 421 M284 421 H370" stroke="#ffc36a" stroke-width="2" fill="none"/><circle cx="237" cy="421" r="3" fill="#ffc36a"/><circle cx="284" cy="421" r="3" fill="#ffc36a"/><text x="385" y="426" font-size="13">CH3</text><text x="555" y="426" font-size="14">Y1 / Y</text><path d="M150 447 H223 M271 440 L240 447 M284 447 H370" stroke="#ffc36a" stroke-width="2" fill="none"/><circle cx="237" cy="447" r="3" fill="#ffc36a"/><circle cx="284" cy="447" r="3" fill="#ffc36a"/><text x="385" y="452" font-size="13">CH4</text><text x="555" y="452" font-size="14">Y2</text><path d="M150 473 H223 M271 466 L240 473 M284 473 H370" stroke="#ffc36a" stroke-width="2" fill="none"/><circle cx="237" cy="473" r="3" fill="#ffc36a"/><circle cx="284" cy="473" r="3" fill="#ffc36a"/><text x="385" y="478" font-size="13">CH5</text><text x="555" y="478" font-size="14">G</text><path d="M150 499 H223 M271 492 L240 499 M284 499 H370" stroke="#ffc36a" stroke-width="2" fill="none"/><circle cx="237" cy="499" r="3" fill="#ffc36a"/><circle cx="284" cy="499" r="3" fill="#ffc36a"/><text x="385" y="504" font-size="13">CH6</text><text x="555" y="504" font-size="14">O/B</text><path d="M150 525 H223 M271 518 L240 525 M284 525 H370" stroke="#ffc36a" stroke-width="2" fill="none"/><circle cx="237" cy="525" r="3" fill="#ffc36a"/><circle cx="284" cy="525" r="3" fill="#ffc36a"/><text x="385" y="530" font-size="13">CH7</text><text x="555" y="530" font-size="14">AUX</text><text x="655" y="388" font-size="13" fill="#b5c9df">NO contacts only</text><text x="655" y="410" font-size="13" fill="#b5c9df">NC unused</text><text x="655" y="450" font-size="13" fill="#ffcf89">C stays at HVAC.</text><text x="655" y="470" font-size="13" fill="#ffcf89">Keep separate from</text><text x="655" y="490" font-size="13" fill="#ffcf89">Pico GND.</text></g></svg>
