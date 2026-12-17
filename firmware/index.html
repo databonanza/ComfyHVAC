@@ -7,13 +7,25 @@ section,article{background:#1c2c40;border:1px solid #344961;border-radius:12px;p
 h1,h2{margin:6px 0 14px}button,input,select{font:inherit;border-radius:7px;padding:8px;border:1px solid #59718c;margin:3px;background:#142338;color:inherit}
 button{background:#2865a7;cursor:pointer}button:disabled{opacity:.5}label{display:inline-block;margin:4px}small{color:#afc5df}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
 .big{font-size:2rem;font-weight:700}.row{display:flex;flex-wrap:wrap;align-items:center}.row input[type=number]{width:65px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid #344961;margin:14px 0;flex-wrap:wrap}
+.tabs button{background:transparent;border:1px solid transparent;border-radius:8px 8px 0 0;padding:10px 14px;color:#afc5df;margin:0}
+.tabs button[aria-selected=true]{background:#2865a7;color:white;border-color:#5597d9}
+.tabs button:focus-visible{outline:2px solid #92d8bd;outline-offset:2px}
 #msg{color:#ffd58c;white-space:pre-wrap} [hidden]{display:none!important}
 </style>
 <main><h1>Pico Thermostats</h1><p id="msg" role="status"></p>
 <section id="login"><h2>Unlock dashboard</h2><form id="loginForm"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="8" required placeholder="PIN"><button>Unlock</button></form></section>
 <div id="app" hidden>
 <div class="row"><button id="refresh">Refresh</button><button id="logout">Lock</button></div>
-<section><h2>Devices</h2><div id="cards" class="grid"></div></section>
+<nav class="tabs" role="tablist" aria-label="Thermostat dashboard">
+<button id="tab-status" role="tab" aria-controls="panel-status" aria-selected="true" tabindex="0">Thermostat Status</button>
+<button id="tab-schedules" role="tab" aria-controls="panel-schedules" aria-selected="false" tabindex="-1">Schedules</button>
+<button id="tab-devices" role="tab" aria-controls="panel-devices" aria-selected="false" tabindex="-1">Devices &amp; Settings</button>
+</nav>
+<div id="panel-status" role="tabpanel" aria-labelledby="tab-status">
+<section><h2>Thermostat status</h2><p><small>Current temperatures, operating state and active windows.</small></p><div id="cards" class="grid"></div></section>
+</div>
+<div id="panel-schedules" role="tabpanel" aria-labelledby="tab-schedules" hidden>
 <section><h2>Temperature schedules</h2>
 <p>Each period sets a lower and upper limit. Days start at midnight.</p>
 <label>Edit <select id="target"></select></label>
@@ -22,6 +34,8 @@ button{background:#2865a7;cursor:pointer}button:disabled{opacity:.5}label{displa
 <hr><label>Apply schedule mode to <select id="scope"></select></label>
 <button id="shared">Use shared schedule</button><button id="individual">Use individual schedule</button>
 </section>
+</div>
+<div id="panel-devices" role="tabpanel" aria-labelledby="tab-devices" hidden>
 <section><h2>Link devices</h2>
 <div id="discovered"></div>
 <p>Generate a code here, then enter this device's IP and code on the standalone thermostat you want to join.</p>
@@ -32,10 +46,33 @@ button{background:#2865a7;cursor:pointer}button:disabled{opacity:.5}label{displa
 <section><h2>Device settings</h2><button id="clock">Set this device's clock from browser</button>
 <form id="pinForm"><label>New PIN <input id="newPin" type="password" inputmode="numeric" minlength="8" maxlength="32" required></label><button>Change this device's PIN</button></form>
 <p><small>Equipment configuration and physical output enablement require local commissioning.</small></p></section>
+</div>
 </div></main>
 <script>
 const $=id=>document.getElementById(id), days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 let csrf='', state=null, draft=null, target='shared', day=0;
+const tabNames=['status','schedules','devices'];
+function selectTab(name,focus=false){
+ if(!tabNames.includes(name))name='status';
+ for(const n of tabNames){
+  const active=n===name, button=$('tab-'+n);
+  button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
+  $('panel-'+n).hidden=!active;
+ }
+ if(focus)$('tab-'+name).focus();
+}
+for(const name of tabNames){
+ $('tab-'+name).onclick=()=>selectTab(name);
+ $('tab-'+name).onkeydown=e=>{
+  const i=tabNames.indexOf(name);let next;
+  if(e.key==='ArrowRight')next=(i+1)%tabNames.length;
+  else if(e.key==='ArrowLeft')next=(i+tabNames.length-1)%tabNames.length;
+  else if(e.key==='Home')next=0;
+  else if(e.key==='End')next=tabNames.length-1;
+  else return;
+  e.preventDefault();selectTab(tabNames[next],true);
+ };
+}
 function msg(s){$('msg').textContent=s}
 async function api(path,data){
  const opt={credentials:'same-origin',headers:{}};
