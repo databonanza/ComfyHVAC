@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pico Thermostats</title>
+<style>
+body{font:16px system-ui;background:#101b29;color:#e8f1fc;margin:0}main{max-width:850px;margin:auto;padding:20px}
+section,article{background:#1c2c40;border:1px solid #344961;border-radius:12px;padding:16px;margin:12px 0}
+h1,h2{margin:6px 0 14px}button,input,select{font:inherit;border-radius:7px;padding:8px;border:1px solid #59718c;margin:3px;background:#142338;color:inherit}
+button{background:#2865a7;cursor:pointer}button:disabled{opacity:.5}label{display:inline-block;margin:4px}small{color:#afc5df}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.big{font-size:2rem;font-weight:700}.row{display:flex;flex-wrap:wrap;align-items:center}.row input[type=number]{width:65px}
+#msg{color:#ffd58c;white-space:pre-wrap} [hidden]{display:none!important}
+</style>
+<main><h1>Pico Thermostats</h1><p id="msg" role="status"></p>
+<section id="login"><h2>Unlock dashboard</h2><form id="loginForm"><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="8" required placeholder="PIN"><button>Unlock</button></form></section>
+<div id="app" hidden>
+<div class="row"><button id="refresh">Refresh</button><button id="logout">Lock</button></div>
+<section><h2>Devices</h2><div id="cards" class="grid"></div></section>
+<section><h2>Temperature schedules</h2>
+<p>Each period sets a lower and upper limit. Days start at midnight.</p>
+<label>Edit <select id="target"></select></label>
+<label>Day <select id="day"></select></label>
+<div id="periods"></div><button id="add">Add period</button><button id="save">Save weekly schedule</button>
+<hr><label>Apply schedule mode to <select id="scope"></select></label>
+<button id="shared">Use shared schedule</button><button id="individual">Use individual schedule</button>
+</section>
+<section><h2>Link devices</h2>
+<div id="discovered"></div>
+<p>Generate a code here, then enter this device's IP and code on the standalone thermostat you want to join.</p>
+<button id="invite">Generate five-minute code</button><p id="code"></p>
+<form id="linkForm"><label>Existing group IP <input id="peerIp" placeholder="192.168.1.50" required></label>
+<label>Pairing code <input id="peerCode" required></label><button>Join group</button></form>
+</section>
+<section><h2>Device settings</h2><button id="clock">Set this device's clock from browser</button>
+<form id="pinForm"><label>New PIN <input id="newPin" type="password" inputmode="numeric" minlength="8" maxlength="32" required></label><button>Change this device's PIN</button></form>
+<p><small>Equipment configuration and physical output enablement require local commissioning.</small></p></section>
+</div></main>
+<script>
+const $=id=>document.getElementById(id), days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+let csrf='', state=null, draft=null, target='shared', day=0;
+function msg(s){$('msg').textContent=s}
+async function api(path,data){
+ const opt={credentials:'same-origin',headers:{}};
+ if(data!==undefined){opt.method='POST';opt.headers['Content-Type']='application/json';opt.headers['X-CSRF']=csrf;opt.body=JSON.stringify(data)}
+ const r=await fetch(path,opt); const j=await r.json();
+ if(!r.ok){if(r.status===401) lock();throw Error(j.error||'Request failed ('+r.status+')')}return j;
+}
+function lock(){csrf='';state=null;$('app').hidden=true;$('login').hidden=false}
+function run(fn){return async e=>{if(e)e.preventDefault();try{await fn()}catch(err){msg(err.message)}}}
+function option(sel,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;sel.append(o)}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+function renderCards(){
+ const cards=$('cards');cards.replaceChildren();
+ for(const [id,d] of Object.entries(state.devices)){
+  const s=id===state.id?state.status:state.peers[id];
+  const a=el('article');a.append(el('strong',d.name+(id===state.id?' (this device)':'')));
+  a.append(el('div',s&&!s.offline&&s.temperature!=null?s.temperature+' °F':'—','big'));
+  a.append(el('div',!s||s.offline?'Offline / awaiting sync':s.reason));
+  if(s&&s.window)a.append(el('small',s.window.join('–')+' °F'));
+  if(s&&s.armed===false)a.append(el('div','Simulation only'));
+  a.append(el('div',d.mode+' schedule'));cards.append(a);
+ }
+ const found=$('discovered');found.replaceChildren();
+ for(const d of state.discovered||[]){const b=el('button',d.name+' · '+d.ip);b.onclick=()=>{$('peerIp').value=d.ip;$('peerIp').focus()};found.append(b)}
+}
+function selectors(){
+ $('target').replaceChildren();option($('target'),'shared','Shared schedule');
+ $('scope').replaceChildren();option($('scope'),'all','All devices');
+ for(const [id,d] of Object.entries(state.devices)){
+  option($('target'),id,d.name+' · '+d.mode);option($('scope'),id,d.name);
+ }
+ if(![...$('target').options].some(o=>o.value===target))target='shared';
+ $('target').value=target;
+}
+function loadDraft(){
+ draft=JSON.parse(JSON.stringify(target==='shared'?state.shared:state.devices[target].schedule));
+ renderPeriods();
+}
+function renderPeriods(){
+ const box=$('periods');box.replaceChildren();
+ draft[day].forEach((p,i)=>{
+  const row=el('div',undefined,'row');
+  const time=el('input');time.type='time';time.value=String(Math.floor(p[0]/60)).padStart(2,'0')+':'+String(p[0]%60).padStart(2,'0');
+  time.disabled=i===0;time.onchange=()=>{const [h,m]=time.value.split(':').map(Number);p[0]=h*60+m};
+  row.append(time);
+  for(let j=1;j<=2;j++){const label=el('label',j===1?'Lower °F':'Upper °F');const inp=el('input');inp.type='number';inp.min=45;inp.max=90;inp.step=0.5;inp.value=p[j];inp.onchange=()=>p[j]=Number(inp.value);label.append(inp);row.append(label)}
+  if(i>0){const b=el('button','Remove');b.onclick=()=>{draft[day].splice(i,1);renderPeriods()};row.append(b)}box.append(row);
+ });
+}
+async function refresh(init=false){
+ state=await api('/api/state');renderCards();
+ if(init){selectors();loadDraft()}
+}
+$('loginForm').onsubmit=run(async()=>{const r=await api('/api/login',{pin:$('pin').value});csrf=r.csrf;$('pin').value='';$('login').hidden=true;$('app').hidden=false;await refresh(true);msg('')});
+$('logout').onclick=run(async()=>{await api('/api/logout',{});lock();msg('Locked')});
+$('refresh').onclick=run(async()=>{await refresh(true);msg('Refreshed')});
+days.forEach((d,i)=>option($('day'),String(i),d));
+$('day').onchange=()=>{day=Number($('day').value);renderPeriods()};
+$('target').onchange=()=>{target=$('target').value;loadDraft()};
+$('add').onclick=()=>{const a=draft[day];if(a.length>=8){msg('Maximum eight periods');return}const last=a[a.length-1];if(last[0]>=1380){msg('No room for another period');return}a.push([Math.min(1439,last[0]+60),last[1],last[2]]);renderPeriods()};
+$('save').onclick=run(async()=>{await api('/api/update',{target,schedule:draft});await refresh(true);msg('Saved. Linked devices synchronize automatically.')});
+async function mode(value){const scope=$('scope').value;await api('/api/mode',{targets:scope==='all'?Object.keys(state.devices):[scope],mode:value});await refresh(true);msg('Schedule mode saved')}
+$('shared').onclick=run(()=>mode('shared'));$('individual').onclick=run(()=>mode('individual'));
+$('invite').onclick=run(async()=>{const r=await api('/api/invite',{});$('code').textContent='Code: '+r.code+' (expires in 5 minutes)'});
+$('linkForm').onsubmit=run(async()=>{await api('/api/link',{ip:$('peerIp').value.trim(),code:$('peerCode').value.trim()});$('peerCode').value='';await refresh(true);msg('Linked')});
+$('clock').onclick=run(async()=>{const d=new Date();await api('/api/clock',{fields:[d.getFullYear(),d.getMonth()+1,d.getDate(),d.getHours(),d.getMinutes(),d.getSeconds()]});msg('Clock set')});
+$('pinForm').onsubmit=run(async()=>{await api('/api/pin',{pin:$('newPin').value});$('newPin').value='';lock();msg('PIN changed. Unlock again.')});
+setInterval(()=>{if(csrf)refresh(false).catch(()=>{})},20000);
+</script></html>
