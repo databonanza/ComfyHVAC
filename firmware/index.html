@@ -27,6 +27,8 @@ button{background:#2865a7;cursor:pointer}button:disabled{opacity:.5}label{displa
 </nav>
 <div id="panel-status" role="tabpanel" aria-labelledby="tab-status">
 <section><h2>Thermostat status</h2><p><small>Current temperatures, operating state and active windows.</small></p><div id="cards" class="grid"></div></section>
+<section><h2>Outdoor temperature</h2><div id="weatherStatus">Weather disabled</div>
+<small>Estimated outdoor temperature from Open-Meteo. Indoor control uses the local sensor.</small></section>
 </div>
 <div id="panel-schedules" role="tabpanel" aria-labelledby="tab-schedules" hidden>
 <section><h2>Temperature schedules</h2>
@@ -49,6 +51,11 @@ button{background:#2865a7;cursor:pointer}button:disabled{opacity:.5}label{displa
 <section><h2>Device settings</h2><button id="clock">Set this device's clock from browser</button>
 <form id="pinForm"><label>New PIN <input id="newPin" type="password" inputmode="numeric" minlength="8" maxlength="32" required></label><button>Change this device's PIN</button></form>
 <p><small>Equipment configuration and physical output enablement require local commissioning.</small></p></section>
+<section><h2>Local weather</h2>
+<form id="weatherForm"><label><input id="weatherEnabled" type="checkbox"> Enable outdoor weather</label>
+<label>US ZIP code <input id="weatherZip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="e.g. 60601"></label>
+<button>Save weather settings</button></form>
+<p><small>When enabled, this device sends the ZIP to Zippopotam.us and coordinates to Open-Meteo. Updates every 30 minutes.</small></p></section>
 <section id="installer" hidden><h2>Installer protection settings</h2>
 <p id="interlock" class="warning"></p>
 <p><small>These settings apply only to this thermostat. Nonzero minimum run times may continue a call inside the temperature window. Faults and opposing demand override the minimum.</small></p>
@@ -95,6 +102,11 @@ function run(fn){return async e=>{if(e)e.preventDefault();try{await fn()}catch(e
 function option(sel,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;sel.append(o)}
 function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
 function renderCards(){
+ const w=state.weather;
+ $('weatherStatus').textContent=!w||!w.settings.enabled?'Weather disabled':
+  (w.temperature==null?'Awaiting weather':w.temperature+' °F · '+w.place+
+   (w.stale?' · stale':'')+' · updated '+Math.floor(w.age_seconds/60)+' min ago')+
+   (w.error?' · '+w.error:'');
  const cards=$('cards');cards.replaceChildren();
  for(const [id,d] of Object.entries(state.devices)){
   const s=id===state.id?state.status:state.peers[id];
@@ -137,7 +149,8 @@ function renderPeriods(){
 }
 async function refresh(init=false){
  state=await api('/api/state');renderCards();
- if(init){selectors();loadDraft()}
+ if(init){selectors();loadDraft();const w=state.weather;
+  if(w){$('weatherEnabled').checked=w.settings.enabled;$('weatherZip').value=w.settings.zip}}
  renderInstaller(init);
 }
 $('loginForm').onsubmit=run(async()=>{const r=await api('/api/login',{pin:$('pin').value});csrf=r.csrf;$('pin').value='';$('login').hidden=true;$('app').hidden=false;await refresh(true);msg('')});
@@ -154,6 +167,10 @@ $('invite').onclick=run(async()=>{const r=await api('/api/invite',{});$('code').
 $('linkForm').onsubmit=run(async()=>{await api('/api/link',{ip:$('peerIp').value.trim(),code:$('peerCode').value.trim()});$('peerCode').value='';await refresh(true);msg('Linked')});
 $('clock').onclick=run(async()=>{const d=new Date();await api('/api/clock',{fields:[d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes(),d.getUTCSeconds()]});msg('UTC clock set')});
 $('pinForm').onsubmit=run(async()=>{await api('/api/pin',{pin:$('newPin').value});$('newPin').value='';lock();msg('PIN changed. Unlock again.')});
+$('weatherForm').onsubmit=run(async()=>{
+ await api('/api/weather',{enabled:$('weatherEnabled').checked,zip:$('weatherZip').value.trim()});
+ await refresh(true);msg('Local weather settings saved');
+});
 setInterval(()=>{if(csrf)refresh(false).catch(()=>{})},20000);
 const policyFields=[
  ['heat_min_run','Heating minimum run (s)',0,600,1],

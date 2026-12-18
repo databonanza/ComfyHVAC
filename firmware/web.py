@@ -7,7 +7,7 @@ from transport import request, respond, post
 
 
 class Web:
-    def __init__(self, group, cfg, tls_client, clock, status, runtime=None, clock_changed=None):
+    def __init__(self, group, cfg, tls_client, clock, status, runtime=None, clock_changed=None, weather=None):
         self.group = group
         self.cfg = cfg
         self.tls = tls_client
@@ -15,6 +15,7 @@ class Web:
         self.status = status
         self.runtime = runtime
         self.clock_changed = clock_changed
+        self.weather = weather
         self.auth = load("auth.json")
         self.sessions = {}
         self.failures = 0
@@ -77,7 +78,8 @@ class Web:
         return {"id": self.group.id, "rev": g["rev"], "shared": g["shared"],
                 "devices": g["devices"], "status": self.status(), "peers": peers,
                 "installer": self.runtime.details() if self.runtime else None,
-                "discovered": self.discovery.entries() if self.discovery else []}
+                "discovered": self.discovery.entries() if self.discovery else [],
+                "weather": self.weather.snapshot() if self.weather else None}
 
     def peer_data(self):
         return json.dumps({"sender": self.group.id, "group": self.group.g,
@@ -176,6 +178,8 @@ class Web:
             raw, _ = await asyncio.wait_for(post(ip_target, "/join", payload, self.tls,
                                                 self.cfg["lan_cidrs"]), 15)
             self.group.joined(json.loads(raw))
+        elif path == "/api/weather" and self.weather:
+            self.weather.configure(obj)
         elif path == "/api/clock":
             self.clock.set_utc(obj["fields"], time.ticks_ms())
             if self.clock_changed:

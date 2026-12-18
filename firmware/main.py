@@ -12,6 +12,7 @@ from store import load
 from runtime import Runtime
 from web import Web
 from discovery import Discovery
+from weather import Weather
 
 # Dedicated ComfyHVAC carrier K1..K7. Verify polarity on the actual board.
 PINS = {"W1": 21, "W2": 20, "Y1": 19, "Y2": 18,
@@ -27,6 +28,7 @@ sensor = SHT31(bus)
 clock = Clock(bus)
 clock.sync(time.ticks_ms())
 runtime = Runtime(cfg, enable_pin, clock)
+weather = Weather()
 
 
 def set_system_clock():
@@ -78,7 +80,8 @@ async def control():
 async def network_task(tls_server, tls_client):
     wlan = network.WLAN(network.STA_IF)
     wlan.active(True)
-    web = Web(group, cfg, tls_client, clock, lambda: runtime.status.copy(), runtime, set_system_clock)
+    web = Web(group, cfg, tls_client, clock, lambda: runtime.status.copy(), runtime, set_system_clock, weather)
+    asyncio.create_task(weather.run())
     discovery = Discovery(group, cfg["lan_cidrs"])
     web.discovery = discovery
     asyncio.create_task(discovery.run())

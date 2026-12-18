@@ -9,6 +9,7 @@ Experimental, LAN-controlled Pico W thermostat firmware. Each node hosts an HTTP
 ## Features
 
 - A single lower and upper temperature window per schedule period. Heat below the lower limit, cool above the upper limit, idle within the window.
+- Optional outdoor temperature by US ZIP code, displayed on the status dashboard. See [weather setup](docs/weather.md).
 - Seven-day schedules, shared or individual, editable from any linked dashboard.
 - Conventional W1/W2, Y1/Y2 and G, or heat-pump Y1, G, O/B and optional electric AUX.
 - Local installer settings for compressor lockout, changeover, optional minimum run times, staging delays, sensor calibration and filtering, freeze protection and time zone.

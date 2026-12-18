@@ -42,6 +42,7 @@ def main():
     node.add_argument("--second-stage", action="store_true")
     node.add_argument("--fan-on-heat", action="store_true")
     node.add_argument("--timezone", choices=ZONES, default="UTC")
+    node.add_argument("--weather-ca", type=Path, help="Optional public weather CA bundle")
     args = parser.parse_args()
     PRIVATE.mkdir(exist_ok=True)
     ca = PRIVATE / "ca"
@@ -93,6 +94,8 @@ def main():
     (dest / "auth.json").write_text(json.dumps({"salt": salt.hex(), "hash": digest.hex(),
                                               "rounds": rounds}), encoding="utf-8")
     shutil.copyfile(ca / "ca.crt", dest / "ca.crt")
+    if args.weather_ca:
+        shutil.copyfile(args.weather_ca, dest / "weather-ca.pem")
     ext = dest / "extensions.cnf"
     ext.write_text("subjectAltName=IP:" + ip + "\nbasicConstraints=critical,CA:FALSE\n"
                    "keyUsage=critical,digitalSignature,keyEncipherment\n"
